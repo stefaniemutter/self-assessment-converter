@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Capacity Self-Assessment Converter</title>
+<meta name="claude:search" content="A drag-and-drop tool that reads filled-in Word self-assessment forms and turns the answers into tidy CSV tables ready for analysis. Drop in one or more .docx files, pick the year, review any flagged answers, and download the results as CSVs or one zip. Works offline in the browser; looks like a simple step-by-step utility page. Also called a survey data extractor or form-to-spreadsheet converter.">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2433;--mute:#5b6577;--line:#d9dee7;--accent:#2457d6;--accent-ink:#fff;--warn:#8a5a00;--warn-bg:#fff4d6;--ok:#14663a;--ok-bg:#e3f5ea;--bad:#a02323;--bad-bg:#fde8e8}
+@media (prefers-color-scheme:dark){:root{--bg:#14171d;--card:#1c2029;--ink:#e8ebf1;--mute:#a0a9ba;--line:#323846;--accent:#6c97ff;--accent-ink:#0c1020;--warn:#f0c46a;--warn-bg:#3a2f14;--ok:#7bd9a0;--ok-bg:#14301f;--bad:#ff9d9d;--bad-bg:#3b1a1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.6rem;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:0 0 16px}
+.card h2{font-size:1.05rem;margin:0 0 10px;display:flex;gap:10px;align-items:center}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:.85rem;font-weight:700}
+label.field{display:block;font-weight:600;margin-bottom:4px}
+input[type=number],input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=number]{width:120px}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:26px 16px;text-align:center;cursor:pointer;color:var(--mute);transition:.15s}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);color:var(--ink)}
+.drop strong{color:var(--ink)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:focus-visible,input:focus-visible,.tab:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.hint{color:var(--mute);font-size:.9rem;margin:8px 0 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;position:sticky;top:0;background:var(--card)}
+.scroll{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:.8rem;font-weight:600}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:110px}
+.stat b{display:block;font-size:1.3rem}.stat span{color:var(--mute);font-size:.85rem}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.tab{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.tab[aria-selected=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flag{padding:6px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn);margin:0 0 6px;font-size:.92rem}
+.flag small{opacity:.85}
+.err{background:var(--bad-bg);color:var(--bad);padding:8px 12px;border-radius:8px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600}
+code{background:var(--bg);padding:1px 5px;border-radius:5px}
+[hidden]{display:none!important}
+.small{font-size:.85rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Data Capacity Self-Assessment Converter</h1>
+  <p class="lead">Turn filled-in Word forms into analysis-ready tables. Everything happens in your browser &mdash; your files are not uploaded anywhere.</p>
+
+  <section class="card" aria-labelledby="s1">
+    <h2 id="s1"><span class="num">1</span> Which year is this?</h2>
+    <label class="field" for="fy">Assessment year (fiscal year)</label>
+    <input type="number" id="fy" value="2027" min="2024" max="2100">
+    <p class="hint">Stamped on every row so different years can be stacked together.</p>
+  </section>
+
+  <section class="card" aria-labelledby="s2">
+    <h2 id="s2"><span class="num">2</span> Add the filled Word forms</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="docs" accept=".docx" multiple>
+      <strong>Drop the .docx files here</strong><br>or click to choose them (you can select many at once)
+    </label>
+    <p class="hint">One file per Ready Region, from the Organizational Data Capacity Self-Assessment form. Files that are open in Word may show up as <code>~$&hellip;</code> &mdash; those are skipped.</p>
+    <div id="readErr"></div>
+  </section>
+
+  <section class="card" aria-labelledby="s3">
+    <h2 id="s3"><span class="num">3</span> Add earlier years <span class="small">(optional)</span></h2>
+    <label class="drop" id="drop2">
+      <input type="file" id="hist" accept=".csv" multiple>
+      <strong>Drop earlier-year CSV tables here</strong><br>the four files: scores, onboarding, ratings, text
+    </label>
+    <p class="hint" id="histNote">Use last time's <code>all-years</code> files (or any year's four tables). They'll be stacked with this year so you get one combined set.</p>
+  </section>
+
+  <div id="results" hidden>
+    <section class="card" aria-labelledby="s4">
+      <h2 id="s4"><span class="num">4</span> Check the regions</h2>
+      <div class="scroll"><table id="regionTbl"><thead><tr><th>File</th><th>Region found in the form</th><th>Code</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+      <p class="hint">The code (e.g. <code>BR</code>) is the short region label used in the data. If a region is new, type its code here.</p>
+    </section>
+
+    <section class="card" aria-labelledby="s5">
+      <h2 id="s5"><span class="num">5</span> Things to look at</h2>
+      <div id="flagSummary"></div>
+      <div id="flags"></div>
+    </section>
+
+    <section class="card" aria-labelledby="s6">
+      <h2 id="s6"><span class="num">6</span> Preview and download</h2>
+      <div class="stats" id="stats"></div>
+      <div class="row" style="margin-bottom:12px">
+        <button class="primary" id="zipBtn">Download everything (.zip)</button>
+        <span class="small" id="dlMsg" role="status" aria-live="polite"></span>
+      </div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="scroll" id="preview"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="csvBtn">Download this table (.csv)</button>
+        <button id="copyBtn">Copy this table</button>
+        <span class="small" id="tblInfo"></span>
+      </div>
+      <details style="margin-top:14px"><summary>What do the tables mean?</summary>
+        <ul class="small">
+          <li><b>scores</b> &mdash; one row per region and rating question; score 1&ndash;5 is the position of the box marked (a "Don't know" is left blank; two boxes marked are averaged).</li>
+          <li><b>ratings</b> &mdash; the ranking questions (rank 1 = top), plus the overall 1&ndash;10 rating. Read <code>variable</code> together with <code>domain</code>.</li>
+          <li><b>onboarding</b> &mdash; the select-all onboarding practices (X = selected).</li>
+          <li><b>text</b> &mdash; every typed answer: comment boxes, "Other" text and post-assessment feedback.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const DICT = {"scale": {"staffareencouragedtoaskquestionsaboutdata": "cp_culture_ask_question", "staffmembersfromdifferentdepartmentscommunicateabouttheirdataneeds": "cp_culture_data_needs", "ourteamdiscusseschallengeswefaceincollectingorusingdataeffectivelyduringstaffmeetingsordesignatedcheckins": "cp_culture_discuss_challenge", "wehaveaculturethatviewsdataasanorganizationalassetratherthanadepartmentalresourceorburden": "cp_culture_org_asset", "staffshareobservationsaboutpatternstheynoticeinprogramdata": "cp_culture_patterns", "stafffeelcomfortableacknowledgingwhentheyreunsureabouthowtointerpretdata": "cp_culture_unsure", "staffcancriticallyevaluatethequalityandlimitationsofdatabeforeusingit": "cp_literacy_evaluate_data", "staffcaninterpretandexplaindatavisualizationseggraphschartsanddashboards": "cp_literacy_interpret_viz", "weadaptourstorytellingapproachesbasedonthespecificneedsandtechnicalunderstandingofdifferentstakeholdergroups": "cp_story_adapt", "leadersincorporatedataanalysisandinsightsintotheirdecisionmakingprocesses": "cp_story_decision_making", "ourorganizationdiscussesdatafindingsandinsightsduringplanningmeetings": "cp_story_discuss_data", "externaldatasourcesegcensusdataareincorporatedintodecisionmakingprocesses": "cp_story_external", "weactivelyidentifygapsinourdatathatcouldhelpusbetterunderstandourimpactorregion": "cp_story_gaps", "ourleadershipteampromotestheuseofdatadrivenapproacheswithinourorganization": "cp_story_leadership", "weusedatainsightstodevelopnewapproachesorsolutionstoorganizationalchallenges": "cp_story_new_approach", "ourpresentationsincludeclearinterpretationsandcontextthatexplainthesignificancebehindthenumbers": "cp_story_presentation", "wedocumentprocessesstepswheneveranalyzingdataegcreationofnewvariablescalculationsetc": "gp_doc_analysis_steps", "wemaintainarecordofwhoisresponsiblefordifferentdatacollectiondatamanagementandreportingactivities": "gp_doc_data_steward", "wemaintaindocumentationthatdescribesthedatawecollect": "gp_doc_describe_data", "wehavedocumentedinstructionsforcommondatatasksthatstaffperform": "gp_doc_instructions", "wehaveguidelinesaboutwhoshouldhaveaccesstosensitiveinformation": "gp_doc_sensitive_data", "wereviewourdataforcompletenessandaccuracy": "gp_privacy_completeness", "thereareestablishedguidelinesforidentifyingevaluatingandcorrectingdataqualityissues": "gp_privacy_data_quality", "welimitaccesstosensitivedatatoonlythosewhorequireitfortheirwork": "gp_privacy_limit_access", "staffknowwhotoaskwhentheyneedaccesstospecificdataordataproducts": "is_access_ask_staff", "staffcaneasilylocateandaccessthedatatheyneedfortheirdaytodaywork": "is_access_data", "atleastonepersonineachprogramareadepartmentcanaccessandworkwithrelevantdata": "is_access_department", "teamsavoidduplicatedatacollectionbyidentifyingoverlapbeforeanynewdatacollectionisperformed": "is_access_duplicate", "wecanlocatedatafrompastyearsasneededrelevantforreportingpurposes": "is_access_historical", "wehaveestablishedavenuesforsharingrelevantdatabetweenteams": "is_access_sharing_data", "ourdatasystemsandprocessescanscaleeffectivelyasourorganizationgrowsorourdataneedsincrease": "is_reliability_scale", "wehavetheappropriatetechnologytoolstosupportourdataneedsegdatabasesanalyticalsoftwarevisualizationtools": "is_reliability_tools", "webackupourcriticaldatafilestopreventlossofimportantinformation": "is_storage_backup", "wehaveconsistentmethodsforstoringdataegstandardizednamingconventionsorganizedfolderstructuresuniformformatting": "is_storage_methods", "newstaffareorientedtohowtheycanaccessthedataneededfortheirrole": "ri_hire_data_access", "weconsiderdataskillswhenmakingrelevanthiringdecisions": "ri_hire_data_skills", "ourorganizationsupportsstaffindevelopingtheirdataskillsbyofferingtrainingorprofessionaldevelopmentopportunities": "ri_hire_develop_skills", "weprovideinformallearningopportunitieseglunchandlearnspeermentoringtoimprovedataskills": "ri_hire_informal_skills", "datarelatedresponsibilitiesareformallyincorporatedintorelevantstaffjobdescriptions": "ri_hire_job_desc", "ourdatastrategyisintegratedwithouroverallorganizationalstrategy": "ri_invest_integrated", "westrategicallyplandatainvestmentsthatalignwithourorganizationalgoals": "ri_invest_strategic", "ourorganizationmakesinvestmentstoimproveourdatacapabilitiesortools": "ri_invest_tools"}, "regions": [{"abbreviation": "CA", "ready_region": "Capital Area"}, {"abbreviation": "SS", "ready_region": "Southside"}, {"abbreviation": "NC", "ready_region": "North Central"}, {"abbreviation": "BR", "ready_region": "Blue Ridge"}, {"abbreviation": "SE", "ready_region": "Southeastern"}, {"abbreviation": "C", "ready_region": "Central"}, {"abbreviation": "W", "ready_region": "West"}, {"abbreviation": "SW", "ready_region": "Southwest"}, {"abbreviation": "CB", "ready_region": "Chesapeake Bay"}]};
+
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const BOX_ON = '☒', BOX_OFF = '☐';
+const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const SCALE = DICT.scale;             // normalized question text -> variable
+const REGIONS = DICT.regions;         // [{abbreviation, ready_region}]
+const regionByName = {}; REGIONS.forEach(r => regionByName[norm(r.ready_region)] = r.abbreviation);
+
+const OPTION_MAPS = {
+  ri_data_skills: [['excel','excel'],['visualization','viz'],['statistical','stats'],['database','database'],['cleaning','cleaning'],['report writing','report'],['dashboard','dashboard'],['survey design','survey'],['other','other']],
+  rps_impact: [['storage','storage'],['charts','tools'],['training','training'],['data strategy','strategy'],['more time','time'],['technical assistance','ta'],['other','other']],
+  rps_barrier: [['funding','funding'],['staff time','time'],['technical skills','skills'],['resistance','change'],['technology','tech'],['leadership','leadership'],['data strategy','strategy'],['other','other']],
+  gp_onboarding: [['informal mentoring','mentor_informal'],['formal mentoring','mentor_formal'],['verbal','verbal'],['written','written'],['orientation','orientation']]
+};
+const BLOCK_STARTS = [['what data skills are most needed','ri_data_skills'],['what would have the highest impact','rps_impact'],['what do you view as the biggest barriers','rps_barrier'],['when you onboard new staff','gp_onboarding']];
+const BLOCK_END = ['optional','on a scale','section','is there anything','vecf','how ','did ','were ','approximately'];
+const FEEDBACK = [['how could the survey instructions','fb_instructions'],['did completing this as a team','fb_team'],['confusing or unclear','fb_confusing'],['difficult to answer','fb_difficult'],['important topics were missing','fb_missing']];
+const SECTION_CONTEXT = {'1':'ri_context','2':'cp_context','3':'gp_context','4':'is_context','5':'rps_context'};
+const HEAD = {
+  scores: ['rr','variable','fy','score'],
+  onboarding: ['rr','variable','response','fy','response_det'],
+  ratings: ['rr','variable','fy','rank','rank_det','domain'],
+  text: ['rr','variable','fy','response']
+};
+const TABLES = ['scores','ratings','onboarding','text'];
+
+/* ---------- reading a .docx (a zip) with no libraries ---------- */
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream('deflate-raw');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function readZipEntry(buf, wanted) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('This does not look like a Word (.docx) file.');
+  const count = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    if (name === wanted) {
+      const ln = dv.getUint16(off + 26, true), lx = dv.getUint16(off + 28, true), start = off + 30 + ln + lx;
+      const data = u8.subarray(start, start + csize);
+      return method === 0 ? data : await inflateRaw(data);
+    }
+    p += 46 + nl + xl + cl;
+  }
+  throw new Error('No document text found inside the file.');
+}
+
+/* ---------- Word XML helpers ---------- */
+const kids = (el, name) => Array.from(el.children).filter(c => c.namespaceURI === W && c.localName === name);
+const texts = el => Array.from(el.getElementsByTagNameNS(W, 't')).map(t => t.textContent).join('');
+const clean = s => s.replace(/[☐☒ ]/g, ' ').trim();
+const checked = el => texts(el).includes(BOX_ON);
+const hasBox = el => { const t = texts(el); return t.includes(BOX_ON) || t.includes(BOX_OFF); };
+const cellText = c => Array.from(c.getElementsByTagNameNS(W, 'p')).map(p => clean(texts(p))).filter(Boolean).join(' ');
+function bodyItems(el, out = []) {
+  for (const ch of Array.from(el.children)) {
+    if (ch.namespaceURI === W && ch.localName === 'sdt') { const c = kids(ch, 'sdtContent')[0]; if (c) bodyItems(c, out); }
+    else out.push(ch);
+  }
+  return out;
+}
+
+/* ---------- the extraction (one document) ---------- */
+function extractDoc(xmlText, fileName, fy) {
+  const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+  const body = doc.getElementsByTagNameNS(W, 'body')[0];
+  const items = bodyItems(body);
+  const flags = [];
+  const flag = (where, msg, level) => flags.push({ file: fileName, where, message: msg, level: level || 'check' });
+  const headP = items.find(p => p.localName === 'p' && texts(p).includes('Ready Region:'));
+  const regionName = headP ? clean(texts(headP)).split('Ready Region:').pop().trim() : '';
+  const T = { scores: [], onboarding: [], ratings: [], text: [] };
+  let sectionNo = '', prompt = '', block = null; const otherSeen = {}; const rankSeen = {}; const seenOpt = new Set();
+  for (const el of items) {
+    if (el.localName === 'p') {
+      const t = clean(texts(el)); if (!t) continue;
+      const low = t.toLowerCase();
+      const ms = low.match(/^section (\d):/);
+      if (ms) { sectionNo = ms[1]; block = null; prompt = t; continue; }
+      const started = BLOCK_STARTS.find(([s]) => low.startsWith(s));
+      if (started) { block = started[1]; prompt = t; continue; }
+      if (low.startsWith('approximately how long')) { T.text.push({ variable: 'fb_time', response: t.split('?').slice(1).join('?').trim() }); block = null; continue; }
+      if (block && !BLOCK_END.some(s => low.startsWith(s))) {
+        if (block === 'gp_onboarding') {
+          const sel = texts(el).includes(BOX_ON);
+          const label = clean(texts(el).replace(/[☐☒]/g, ''));
+          const hit = OPTION_MAPS[block].find(([k]) => label.toLowerCase().includes(k));
+          let v = hit ? hit[1] : null;
+          if (!v) { flag(block, 'Unrecognised onboarding option: ' + label); v = 'NEW_' + norm(label).slice(0, 20); }
+          T.onboarding.push({ variable: block + '_' + v, response: sel ? 'X' : '', response_det: '' });
+        } else {
+          const m = texts(el).replace(/ /g, ' ').trim().match(/^(\d{1,2})\s{2,}(.*)$/);
+          const rank = m ? parseInt(m[1], 10) : null;
+          const label = clean(m ? m[2] : t);
+          const hit = label.toLowerCase().startsWith('other') ? ['other', 'other'] : OPTION_MAPS[block].find(([k]) => label.toLowerCase().includes(k));
+          let v = hit ? hit[1] : null;
+          if (!v) { flag(block, 'Unrecognised option: ' + label); v = 'NEW_' + norm(label).slice(0, 20); }
+          if (v !== 'other' && seenOpt.has(block + '|' + v)) flag(block, 'Option appears twice: ' + v);
+          seenOpt.add(block + '|' + v);
+          if (v === 'other') {
+            otherSeen[block] = (otherSeen[block] || 0) + 1;
+            if (otherSeen[block] > 1) { flag(block, 'More than one "Other" line was filled in; the extra one is stored as other_' + otherSeen[block]); v = 'other_' + otherSeen[block]; }
+            const mt = label.match(/elaborate:?\s*(.*?)\)?\s*$/i);
+            let ot = mt ? mt[1].trim() : '';
+            if (ot.toLowerCase().startsWith('click here')) ot = '';
+            if (rank !== null && !ot) flag(block, 'Other was ranked but no text was written');
+            T.text.push({ variable: block + '_' + v + '_text', response: ot });
+          }
+          T.ratings.push({ variable: v, rank: rank === null ? '' : rank, rank_det: '', domain: block });
+          if (rank !== null) (rankSeen[block] = rankSeen[block] || []).push(rank);
+        }
+        continue;
+      }
+      block = null; prompt = t;
+    } else if (el.localName === 'tbl') {
+      block = null;
+      const trs = kids(el, 'tr'); if (!trs.length) continue;
+      const first = kids(trs[0], 'tc');
+      if (first.length === 1) {
+        const low = prompt.toLowerCase();
+        let v = (FEEDBACK.find(([k]) => low.includes(k)) || [])[1];
+        if (!v && (low.includes('anything else') || low.includes('like us to know'))) v = SECTION_CONTEXT[sectionNo];
+        if (!v) { v = 'NEW_text_' + norm(prompt).slice(0, 20); flag('text', 'Unrecognised text box after: ' + prompt); }
+        T.text.push({ variable: v, response: cellText(first[0]) });
+      } else if (first.length >= 11 && hasBox(trs[0])) {
+        const sel = first.filter(checked).map(cellText);
+        const v = sel.length === 1 ? sel[0] : '';
+        if (sel.length !== 1) flag('rps_rate', 'The overall 1-10 rating has ' + sel.length + ' boxes marked');
+        const isNum = /^\d+$/.test(v);
+        T.ratings.push({ variable: 'rps_rate', rank: isNum ? parseInt(v, 10) : '', rank_det: isNum ? '' : v, domain: 'rps_rate' });
+      } else {
+        for (const tr of trs.slice(1)) {
+          const cs = kids(tr, 'tc'); if (!cs.length) continue;
+          const label = cellText(cs[0]);
+          let v = SCALE[norm(label)];
+          if (!v) { flag('scores', 'Question not in the dictionary: ' + label); v = 'NEW_' + norm(label).slice(0, 24); }
+          const sel = []; cs.forEach((c, i) => { if (i > 0 && checked(c)) sel.push(i); });
+          const vals = sel.filter(i => i <= 5);
+          if (!sel.length) flag(v, 'No box was marked');
+          if (sel.length > 1) flag(v, 'More than one box marked (columns ' + sel.join(', ') + '); score averaged');
+          if (sel.length && !vals.length) flag(v, "Marked \"Don't know\"; score left blank", 'info');
+          let score = '';
+          if (vals.length) { const a = vals.reduce((x, y) => x + y, 0) / vals.length; score = Number.isInteger(a) ? a : Math.round(a * 100) / 100; }
+          T.scores.push({ variable: v, score });
+        }
+      }
+    }
+  }
+  for (const [b, rs] of Object.entries(rankSeen)) {
+    if (new Set(rs).size !== rs.length) flag(b, 'The same rank number was used more than once: ' + rs.slice().sort((a, b) => a - b).join(', '));
+    if (b === 'ri_data_skills' && rs.length !== 5) flag(b, 'Asked to rank the top 5; ' + rs.length + ' ranked');
+    if ((b === 'rps_impact' || b === 'rps_barrier') && rs.length > 3) flag(b, 'Asked to rank up to 3; ' + rs.length + ' ranked');
+  }
+  return { fileName, regionName, T, flags };
+}
+
+/* ---------- CSV / ZIP helpers ---------- */
+function csvCell(v) { v = (v === undefined || v === null) ? '' : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCSV(head, rows) { return '﻿' + [head.join(',')].concat(rows.map(r => head.map(h => csvCell(r[h])).join(','))).join('\r\n') + '\r\n'; }
+function parseCSV(text) {
+  text = text.replace(/^﻿/, ''); const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+    else if (c !== '\r') cur += c;
+  }
+  if (cur.length || row.length) { row.push(cur); rows.push(row); }
+  const h = rows.shift() || []; return { head: h, rows: rows.filter(r => r.length > 1 || r[0]).map(r => Object.fromEntries(h.map((k, i) => [k, r[i] === undefined ? '' : r[i]]))) };
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {   // files: [{name, text}] stored, no compression
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nb = enc.encode(f.name), db = enc.encode(f.text), crc = crc32(db);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, db.length, true); lh.setUint32(22, db.length, true); lh.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(lh.buffer), nb, db);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, db.length, true); ch.setUint32(24, db.length, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nb); off += 30 + nb.length + db.length;
+  }
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+}
+
+/* ---------- state + build ---------- */
+const state = { docs: [], hist: { scores: [], onboarding: [], ratings: [], text: [] }, histNames: [], abbr: {}, out: null, tab: 'scores' };
+const $ = id => document.getElementById(id);
+
+function build() {
+  const fy = parseInt($('fy').value, 10) || 0;
+  const cur = { scores: [], onboarding: [], ratings: [], text: [] };
+  const flags = []; const seen = {};
+  state.docs.forEach((d, i) => {
+    const rr = (state.abbr[i] || '').trim();
+    d.flags.forEach(f => flags.push(Object.assign({}, f, { file: (rr || d.regionName || d.fileName) + ' (' + d.fileName + ')' })));
+    if (!rr) { flags.push({ file: d.fileName, where: 'region', message: 'No region code set for "' + d.regionName + '" - rows are skipped until you add one in step 4', level: 'bad' }); return; }
+    if (seen[rr]) flags.push({ file: d.fileName, where: 'region', message: 'A second file was given for region ' + rr + ' (the first was ' + seen[rr] + ')', level: 'bad' });
+    seen[rr] = d.fileName;
+    TABLES.forEach(t => d.T[t].forEach(r => cur[t].push(Object.assign({ rr, fy }, r))));
+  });
+  const all = {}; let haveHist = TABLES.some(t => state.hist[t].length);
+  TABLES.forEach(t => {
+    if (!haveHist) return; const u = new Map();
+    state.hist[t].concat(cur[t]).forEach(r => u.set([r.rr, r.variable, r.fy, r.domain || ''].join('|'), r));
+    all[t] = Array.from(u.values());
+  });
+  state.out = { fy, cur, all, haveHist, flags };
+  render();
+}
+
+function render() {
+  const o = state.out; if (!o) return;
+  $('results').hidden = false;
+  // regions
+  const tb = $('regionTbl').tBodies[0]; tb.innerHTML = '';
+  state.docs.forEach((d, i) => {
+    const tr = tb.insertRow(); tr.insertCell().textContent = d.fileName; tr.insertCell().textContent = d.regionName || '(not found)';
+    const inp = document.createElement('input'); inp.type = 'text'; inp.size = 6; inp.value = state.abbr[i] || ''; inp.setAttribute('aria-label', 'Region code for ' + d.fileName);
+    inp.addEventListener('change', () => { state.abbr[i] = inp.value; build(); });
+    tr.insertCell().appendChild(inp);
+    const st = tr.insertCell(); const s = document.createElement('span'); const known = regionByName[norm(d.regionName)];
+    s.className = 'pill ' + (!state.abbr[i] ? 'bad' : known ? 'ok' : 'warn'); s.textContent = !state.abbr[i] ? 'needs a code' : known ? 'known region' : 'new region'; st.appendChild(s);
+  });
+  // flags
+  const real = o.flags.filter(f => f.level !== 'info'), info = o.flags.filter(f => f.level === 'info');
+  $('flagSummary').innerHTML = '';
+  const sm = document.createElement('p'); sm.style.margin = '0 0 10px';
+  sm.textContent = real.length ? real.length + ' thing' + (real.length > 1 ? 's' : '') + ' worth a quick look' + (info.length ? ', plus ' + info.length + ' "Don’t know" answer' + (info.length > 1 ? 's' : '') : '') + '.' : 'Nothing unusual found' + (info.length ? ' (' + info.length + ' "Don’t know" answer' + (info.length > 1 ? 's' : '') + ' left blank).' : '.');
+  $('flagSummary').appendChild(sm);
+  const fl = $('flags'); fl.innerHTML = '';
+  real.concat(info).forEach(f => { const dv = document.createElement('div'); dv.className = 'flag'; if (f.level === 'bad') dv.style.background = 'var(--bad-bg)', dv.style.color = 'var(--bad)'; const b = document.createElement('b'); b.textContent = f.file; dv.appendChild(b); dv.appendChild(document.createTextNode(' — ' + (f.where ? f.where + ': ' : '') + f.message)); fl.appendChild(dv); });
+  // stats
+  const src = o.haveHist ? o.all : o.cur; const st = $('stats'); st.innerHTML = '';
+  const add = (n, l) => { const d = document.createElement('div'); d.className = 'stat'; d.innerHTML = '<b></b><span></span>'; d.firstChild.textContent = n; d.lastChild.textContent = l; st.appendChild(d); };
+  add(new Set(o.cur.scores.map(r => r.rr)).size, 'regions this year'); add(o.cur.scores.length, 'scored answers'); add(o.cur.ratings.length + o.cur.onboarding.length, 'ranking / onboarding rows'); add(o.cur.text.length, 'text answers');
+  if (o.haveHist) add(new Set(src.scores.map(r => r.fy)).size, 'years combined');
+  // tabs
+  const tabs = $('tabs'); tabs.innerHTML = '';
+  TABLES.forEach(t => { const b = document.createElement('button'); b.className = 'tab'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === state.tab); b.textContent = t + ' (' + src[t].length + ')'; b.addEventListener('click', () => { state.tab = t; render(); }); tabs.appendChild(b); });
+  const rows = src[state.tab], head = HEAD[state.tab];
+  const pv = $('preview'); pv.innerHTML = '';
+  const tbl = document.createElement('table'); const th = tbl.createTHead().insertRow(); head.forEach(h => { const c = document.createElement('th'); c.textContent = h; th.appendChild(c); });
+  const tbd = tbl.createTBody(); rows.slice(0, 200).forEach(r => { const tr = tbd.insertRow(); head.forEach(h => { const c = tr.insertCell(); const v = r[h]; c.textContent = (v === undefined ? '' : String(v)).slice(0, 160); }); });
+  pv.appendChild(tbl);
+  $('tblInfo').textContent = rows.length > 200 ? 'Showing the first 200 of ' + rows.length + ' rows (the download has all of them).' : rows.length + ' rows.';
+  $('csvBtn').textContent = 'Download ' + state.tab + '.csv'; $('copyBtn').textContent = 'Copy ' + state.tab;
+}
+
+/* ---------- loading files ---------- */
+async function handleDocs(fileList) {
+  $('readErr').innerHTML = '';
+  const files = Array.from(fileList).filter(f => /\.docx$/i.test(f.name) && !f.name.startsWith('~$'));
+  const skipped = Array.from(fileList).filter(f => !files.includes(f));
+  if (skipped.length) { const e = document.createElement('div'); e.className = 'err'; e.textContent = 'Skipped (not a usable .docx): ' + skipped.map(f => f.name).join(', '); $('readErr').appendChild(e); }
+  if (!files.length) return;
+  const fy = parseInt($('fy').value, 10) || 0; state.docs = []; state.abbr = {};
+  for (const f of files) {
+    try {
+      const bytes = await readZipEntry(await f.arrayBuffer(), 'word/document.xml');
+      const res = extractDoc(new TextDecoder().decode(bytes), f.name, fy);
+      state.docs.push(res); state.abbr[state.docs.length - 1] = regionByName[norm(res.regionName)] || '';
+    } catch (err) { const e = document.createElement('div'); e.className = 'err'; e.textContent = f.name + ': ' + err.message; $('readErr').appendChild(e); }
+  }
+  if (state.docs.length) build();
+}
+async function handleHist(fileList) {
+  const notes = []; state.hist = { scores: [], onboarding: [], ratings: [], text: [] };
+  for (const f of Array.from(fileList)) {
+    const { head, rows } = parseCSV(await f.text());
+    const t = head.includes('score') ? 'scores' : head.includes('response_det') ? 'onboarding' : head.includes('rank') ? 'ratings' : head.includes('response') ? 'text' : null;
+    if (!t || !head.includes('rr') || !head.includes('variable')) { notes.push(f.name + ' (not recognised)'); continue; }
+    rows.forEach(r => state.hist[t].push(r)); notes.push(f.name + ' → ' + t + ' (' + rows.length + ' rows)');
+  }
+  $('histNote').textContent = 'Loaded: ' + notes.join('; ');
+  if (state.docs.length) build();
+}
+function wireDrop(id, inputId, fn) {
+  const d = $(id), i = $(inputId);
+  ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.remove('over'); }));
+  d.addEventListener('drop', e => fn(e.dataTransfer.files)); i.addEventListener('change', () => fn(i.files));
+}
+wireDrop('drop', 'docs', handleDocs); wireDrop('drop2', 'hist', handleHist);
+$('fy').addEventListener('change', () => { if (state.docs.length) build(); });
+
+/* ---------- saving ---------- */
+let downloads = null;
+(async () => { try { downloads = window.claude && await window.claude.use('downloads'); } catch (e) { downloads = null; } })();
+async function saveFile(filename, blobOrText, mime) {
+  const msg = $('dlMsg'); msg.textContent = '';
+  const blob = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type: mime || 'text/csv' });
+  if (downloads && downloads.save) {
+    const tries = [() => blob, async () => new Uint8Array(await blob.arrayBuffer()), async () => (blobOrText instanceof Blob ? null : blobOrText)];
+    for (const mk of tries) {
+      try { const data = await mk(); if (data == null) continue; await downloads.save({ filename, data }); msg.textContent = 'Saved ' + filename; return; }
+      catch (e) { if (e && /declin|cancel|denied/i.test(String(e.code || e.message))) { msg.textContent = 'Save cancelled.'; return; } }
+    }
+  }
+  try { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); msg.textContent = 'Downloaded ' + filename + ' (check your Downloads folder). If nothing arrived, use "Copy this table" and paste into Excel.'; }
+  catch (e) { msg.textContent = 'Downloads are not available here — use "Copy this table" instead.'; }
+}
+$('csvBtn').addEventListener('click', () => { const o = state.out, src = o.haveHist ? o.all : o.cur; saveFile((o.haveHist ? 'all-years-' : 'fy' + o.fy + '-') + state.tab + '.csv', toCSV(HEAD[state.tab], src[state.tab])); });
+$('copyBtn').addEventListener('click', async () => { const o = state.out, src = o.haveHist ? o.all : o.cur; const text = [HEAD[state.tab].join('\t')].concat(src[state.tab].map(r => HEAD[state.tab].map(h => String(r[h] === undefined ? '' : r[h]).replace(/[\t\r\n]+/g, ' ')).join('\t'))).join('\n'); try { await navigator.clipboard.writeText(text); $('dlMsg').textContent = 'Copied — paste into Excel.'; } catch (e) { $('dlMsg').textContent = 'Copy was blocked by the browser.'; } });
+$('zipBtn').addEventListener('click', () => {
+  const o = state.out, files = [];
+  TABLES.forEach(t => files.push({ name: 'fy' + o.fy + '-org-sa/' + t + '.csv', text: toCSV(HEAD[t], o.cur[t]) }));
+  if (o.haveHist) TABLES.forEach(t => files.push({ name: 'all-years/' + t + '.csv', text: toCSV(HEAD[t], o.all[t]) }));
+  files.push({ name: 'qa_flags_fy' + o.fy + '.csv', text: toCSV(['file', 'where', 'message', 'level'], o.flags) });
+  saveFile('dcsa-fy' + o.fy + '-tables.zip', makeZip(files), 'application/zip');
+});
+</script>
+</body>
+</html>
