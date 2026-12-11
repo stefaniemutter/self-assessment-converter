@@ -114,7 +114,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
           <li><b>ratings</b> &mdash; the ranking questions (rank 1 = top). <code>full_variable</code> is the unique key (e.g. <code>rps_impact_time</code>).</li>
           <li><b>onboarding</b> &mdash; the select-all onboarding practices (X = selected).</li>
           <li><b>text</b> &mdash; every typed answer: comment boxes, "Other" text and post-assessment feedback.</li>
-          <li><b>dimensions/</b> (in the zip) &mdash; <code>dim_region</code> and <code>dim_question</code> lookup tables for Power BI. Relate <code>rr</code> to <code>abbreviation</code>, and <code>variable</code> (or <code>full_variable</code> for ratings) to <code>variable</code>.</li>
+          <li><b>reference/</b> (in the zip) &mdash; <code>dim_region</code> and <code>dim_question</code> lookup tables for Power BI. Relate <code>rr</code> to <code>abbreviation</code>, and <code>variable</code> (or <code>full_variable</code> for ratings) to <code>variable</code>.</li>
         </ul>
       </details>
     </section>
@@ -454,8 +454,8 @@ $('zipBtn').addEventListener('click', () => {
   TABLES.forEach(t => files.push({ name: 'fy' + o.fy + '-org-sa/' + t + '.csv', text: toCSV(HEAD[t], o.cur[t]) }));
   if (o.haveHist) TABLES.forEach(t => files.push({ name: 'all-years/' + t + '.csv', text: toCSV(HEAD[t], o.all[t]) }));
   const regs = DICT.regions.slice(); state.docs.forEach((d, i) => { const c = (state.abbr[i] || '').trim(); if (c && !regs.some(r => r.abbreviation === c)) regs.push({ abbreviation: c, ready_region: d.regionName }); });
-  files.push({ name: 'dimensions/dim_region.csv', text: toCSV(['abbreviation', 'ready_region', 'leadorg_category_1', 'leadorg_category_2', 'region_size_classrooms'], regs) });
-  files.push({ name: 'dimensions/dim_question.csv', text: toCSV(['variable', 'label', 'table', 'domain', 'subdomain', 'domain_full', 'subdomain_full', 'category', 'scale_type', 'first_fy'], DICT.questions) });
+  files.push({ name: 'reference/dim_region.csv', text: toCSV(['abbreviation', 'ready_region', 'leadorg_category_1', 'leadorg_category_2', 'region_size_classrooms'], regs) });
+  files.push({ name: 'reference/dim_question.csv', text: toCSV(['variable', 'label', 'table', 'domain', 'subdomain', 'domain_full', 'subdomain_full', 'category', 'scale_type', 'first_fy'], DICT.questions) });
   files.push({ name: 'qa_flags_fy' + o.fy + '.csv', text: toCSV(['file', 'where', 'message', 'level'], o.flags) });
   saveFile('dcsa-fy' + o.fy + '-tables.zip', makeZip(files), 'application/zip');
 });
